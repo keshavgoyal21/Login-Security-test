@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Protected Security Dashboard{% endblock %}
+
+{% block content %}
+<!-- Top Profile & Security Status Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="cyber-card p-3 h-100">
+            <div class="stat-label">Authenticated User</div>
+            <div class="stat-value text-info">{{ current_user.username }}</div>
+            <div class="small text-secondary">{{ current_user.email }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="cyber-card p-3 h-100">
+            <div class="stat-label">Role &amp; Unit</div>
+            <div class="stat-value">{{ current_user.role }}</div>
+            <div class="small text-secondary">{{ current_user.department }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="cyber-card p-3 h-100">
+            <div class="stat-label">Query Defense</div>
+            {% if is_secure %}
+                <div class="stat-value text-success">Parameterized</div>
+                <div class="small text-secondary">SQL Injection Blocked</div>
+            {% else %}
+                <div class="stat-value text-danger">Concatenated</div>
+                <div class="small text-secondary">SQL Injection Exposed</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="cyber-card p-3 h-100">
+            <div class="stat-label">Credential Storage</div>
+            {% if is_secure %}
+                <div class="stat-value text-success">bcrypt ($2b$)</div>
+                <div class="small text-secondary">Salted One-Way Hash</div>
+            {% else %}
+                <div class="stat-value text-danger">Plaintext</div>
+                <div class="small text-secondary">Cleartext Exposure Risk</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Executed Query Evidence -->
+<div class="cyber-card p-4 mb-4">
+    <h5 class="fw-bold mb-2"><i class="bi bi-code-slash text-info me-2"></i>Authentication Query Evidence</h5>
+    <div class="sql-preview-box {% if is_secure %}sql-preview-sec{% else %}sql-preview-vuln{% endif %}">{{ last_query }}</div>
+</div>
+
+{% if union_dump and union_dump|length > 1 %}
+<!-- UNION SQLi Extracted Dummy Records (Visible only in V1 when UNION attack succeeds) -->
+<div class="cyber-card cyber-card-vuln p-4 mb-4">
+    <h5 class="fw-bold text-danger mb-2">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>SQLi UNION Data Extraction Result (V1 Vulnerability Demonstrated!)
+    </h5>
+    <p class="small text-secondary mb-3">
+        Because V1 concatenated user input into the login query, the attacker's <code>UNION SELECT</code> payload merged rows from <code>lab_confidential_records</code> into the login result:
+    </p>
+    <div class="table-responsive">
+        <table class="table table-sm table-cyber">
+            <thead>
+                <tr>
+                    <th>Col 1 (ID)</th>
+                    <th>Col 2 (Record Code)</th>
+                    <th>Col 3 (Dummy Token)</th>
+                    <th>Col 4 (Secret Label)</th>
+                    <th>Col 5 (Tag)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in union_dump %}
+                <tr>
+                    <td>{{ row.id }}</td>
+                    <td class="text-warning fw-semibold">{{ row.username }}</td>
+                    <td class="font-monospace text-danger">{{ row.email }}</td>
+                    <td>{{ row.role }}</td>
+                    <td><span class="badge text-bg-danger">{{ row.department }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Database Credential Inspection Table (V1 Plaintext vs V2 Bcrypt Hash) -->
+<div class="cyber-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="fw-bold mb-0">
+                <i class="bi bi-database-lock text-info me-2"></i>Database Storage Inspection ({{ 'v2_hardened.db' if is_secure else 'v1_vulnerable.db' }})
+            </h5>
+            <small class="text-secondary">
+                {% if is_secure %}
+                    Passwords are protected with salted bcrypt hashes ($2b$12$...).
+                {% else %}
+                    All user passwords are stored in readable plaintext!
+                {% endif %}
+            </small>
+        </div>
+        <span class="badge {% if is_secure %}text-bg-success{% else %}text-bg-danger{% endif %}">
+            {{ 'HASHED & SALTED' if is_secure else 'PLAINTEXT EXPOSURE' }}
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-cyber">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Stored Password / Hash Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users_table %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td class="fw-semibold">{{ u.username }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.role }}</td>
+                    <td class="font-monospace {% if is_secure %}text-success{% else %}text-danger fw-bold{% endif %}">
+                        {{ u.password }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if is_secure %}
+<!-- V2 Embedded Recent Security Events -->
+<div class="cyber-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-shield-exclamation text-info me-2"></i>Recent V2 Security Telemetry</h5>
+        <a href="{{ url_for('security_logs_view') }}" class="btn btn-sm btn-outline-info">Open Full SOC Log Viewer</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-cyber">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Event Type</th>
+                    <th>Severity</th>
+                    <th>Username</th>
+                    <th>Source IP</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in security_logs[:10] %}
+                <tr>
+                    <td class="text-secondary small">{{ log.timestamp }}</td>
+                    <td class="fw-semibold">{{ log.event_type }}</td>
+                    <td>
+                        {% if log.severity in ['CRITICAL', 'HIGH'] %}
+                            <span class="badge text-bg-danger">{{ log.severity }}</span>
+                        {% elif log.severity == 'WARNING' %}
+                            <span class="badge text-bg-warning">{{ log.severity }}</span>
+                        {% else %}
+                            <span class="badge text-bg-info">{{ log.severity }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ log.username }}</td>
+                    <td class="font-monospace">{{ log.source_ip }}</td>
+                    <td class="small">{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

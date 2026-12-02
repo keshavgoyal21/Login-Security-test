@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}V2 Security Logs &amp; SOC Monitor{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-activity text-info me-2"></i>V2 Security Audit Logs &amp; Lockout Monitor</h3>
+        <p class="text-secondary small mb-0">
+            Live detection telemetry from <code>logs/v2_security.log</code> and <code>v2_hardened.db</code>.
+            Lockout triggers after <strong>{{ max_attempts }}</strong> failed attempts for <strong>{{ lockout_duration }}s</strong>.
+        </p>
+    </div>
+    <a href="{{ url_for('security_logs_view') }}" class="btn btn-sm btn-outline-info">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh Logs
+    </a>
+</div>
+
+<!-- Active Lockout / Attempt Tracker Table -->
+<div class="cyber-card p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-person-lock text-warning me-2"></i>Failed Attempt &amp; Lockout State Tracker</h5>
+    {% if lockout_records %}
+        <div class="table-responsive">
+            <table class="table table-sm table-cyber">
+                <thead>
+                    <tr>
+                        <th>Lock Key</th>
+                        <th>Consecutive Failures</th>
+                        <th>Status</th>
+                        <th>Last Updated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in lockout_records %}
+                    <tr>
+                        <td class="font-monospace">{{ rec.lock_key }}</td>
+                        <td><strong>{{ rec.failed_attempts }}</strong> / {{ max_attempts }}</td>
+                        <td>
+                            {% if rec.failed_attempts >= max_attempts %}
+                                <span class="badge text-bg-danger">LOCKED / THROTTLED</span>
+                            {% else %}
+                                <span class="badge text-bg-warning">MONITORING</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-secondary small">{{ rec.updated_at }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-secondary small mb-0">No active failed-attempt counters or lockouts recorded right now.</p>
+    {% endif %}
+</div>
+
+<!-- Full Security Events Table -->
+<div class="cyber-card p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-journal-text text-info me-2"></i>Recorded Security Events ({{ security_logs|length }})</h5>
+    {% if security_logs %}
+        <div class="table-responsive">
+            <table class="table table-sm table-cyber">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Timestamp (UTC)</th>
+                        <th>Event Type</th>
+                        <th>Severity</th>
+                        <th>Target Username</th>
+                        <th>Source IP</th>
+                        <th>Event Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in security_logs %}
+                    <tr>
+                        <td class="text-secondary">#{{ log.id }}</td>
+                        <td class="text-secondary small">{{ log.timestamp }}</td>
+                        <td class="fw-semibold">{{ log.event_type }}</td>
+                        <td>
+                            {% if log.severity in ['CRITICAL', 'HIGH'] %}
+                                <span class="badge text-bg-danger">{{ log.severity }}</span>
+                            {% elif log.severity == 'WARNING' %}
+                                <span class="badge text-bg-warning">{{ log.severity }}</span>
+                            {% else %}
+                                <span class="badge text-bg-info">{{ log.severity }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-monospace">{{ log.username }}</td>
+                        <td class="font-monospace">{{ log.source_ip }}</td>
+                        <td class="small">{{ log.details }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-secondary small mb-0">No security events logged yet. Attempt a login or test payload on V2 to generate telemetry.</p>
+    {% endif %}
+</div>
+{% endblock %}

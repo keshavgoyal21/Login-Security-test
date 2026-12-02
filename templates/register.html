@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Register Dummy Account{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="cyber-card {% if is_secure %}cyber-card-sec{% else %}cyber-card-vuln{% endif %} p-4">
+            <h4 class="fw-bold mb-1">
+                <i class="bi bi-person-plus-fill text-info me-2"></i>Register Dummy Lab User ({{ app_version }})
+            </h4>
+            <p class="text-secondary small mb-3">
+                {% if is_secure %}
+                    V2 hashes your password using <strong>bcrypt (12 rounds + random salt)</strong> before storing it in SQLite.
+                {% else %}
+                    WARNING: V1 stores your password in <strong>raw plaintext</strong> inside <code>v1_vulnerable.db</code> to demonstrate CWE-256. Use dummy passwords only!
+                {% endif %}
+            </p>
+
+            <form method="POST" action="{{ url_for('register') }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label fw-semibold">Username</label>
+                    <input type="text" class="form-control" id="username" name="username" placeholder="e.g., student.demo" required>
+                </div>
+                <div class="mb-3">
+                    <label for="email" class="form-label fw-semibold">Dummy Email</label>
+                    <input type="email" class="form-control" id="email" name="email" placeholder="e.g., student@cyberlab.local" required>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label for="role" class="form-label fw-semibold">Lab Role</label>
+                        <input type="text" class="form-control" id="role" name="role" value="Student Analyst">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="department" class="form-label fw-semibold">Department</label>
+                        <input type="text" class="form-control" id="department" name="department" value="AppSec Lab">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label fw-semibold">Dummy Password</label>
+                    <input type="password" class="form-control" id="password" name="password" placeholder="Min 8 chars in V2" required>
+                </div>
+                <button type="submit" class="btn {% if is_secure %}btn-success{% else %}btn-danger{% endif %} w-100 fw-semibold py-2">
+                    Create Account in {{ app_version }}
+                </button>
+            </form>
+
+            <div class="mt-3 text-center">
+                <a href="{{ url_for('login') }}" class="small text-info text-decoration-none">
+                    <i class="bi bi-arrow-left me-1"></i>Back to {{ app_version }} Login
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
